@@ -1,0 +1,404 @@
+/* ============================================================
+   style.css — AR Maket Jakarta UI
+   Palette: Near-black bg, cyan accent (#00d4ff), blueprint feel
+   ============================================================ */
+
+:root {
+  --bg-dark:    #050c14;
+  --bg-panel:   rgba(5, 15, 30, 0.88);
+  --accent:     #00d4ff;
+  --accent-2:   #0088cc;
+  --accent-dim: rgba(0, 212, 255, 0.15);
+  --text-pri:   #e8f4f8;
+  --text-sec:   #7ab8cc;
+  --red:        #ff3b30;
+  --green:      #34c759;
+  --orange:     #ff9500;
+  --blue:       #007aff;
+  --radius:     10px;
+  --font-ui:    "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono:  "SF Mono", "JetBrains Mono", "Fira Code", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg-dark);
+  font-family: var(--font-ui);
+  color: var(--text-pri);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── AR Container ── */
+#ar-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+#camera-feed {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+
+#ar-overlay,
+#debug-canvas {
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#ar-overlay { pointer-events: all; }
+
+.debug-layer {
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: 2;
+}
+
+/* ── HUD Top ── */
+#hud-top {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  background: linear-gradient(to bottom, rgba(5,12,20,0.9) 0%, transparent 100%);
+}
+
+#marker-hud {
+  display: flex;
+  gap: 6px;
+}
+
+.marker-dot {
+  width: 36px; height: 36px;
+  border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  transition: all 0.3s;
+}
+
+.marker-dot.missing {
+  background: rgba(255,255,255,0.08);
+  color: rgba(255,255,255,0.3);
+  border: 1px solid rgba(255,255,255,0.1);
+}
+
+.marker-dot.found {
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  box-shadow: 0 0 8px var(--accent-dim);
+}
+
+#status-bar {
+  flex: 1;
+  text-align: right;
+}
+
+.status-text {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  padding: 4px 10px;
+  border-radius: 20px;
+  letter-spacing: 0.02em;
+}
+
+.status-loading  { color: var(--text-sec); }
+.status-scanning { color: var(--orange); background: rgba(255,149,0,0.1); }
+.status-active   { color: var(--green);  background: rgba(52,199,89,0.1); }
+.status-warning  { color: var(--orange); background: rgba(255,149,0,0.1); }
+.status-error    { color: var(--red);    background: rgba(255,59,48,0.1); }
+.status-info     { color: var(--text-sec); }
+
+/* ── HUD Buttons ── */
+.hud-btn {
+  position: absolute;
+  z-index: 10;
+  width: 44px; height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(0,212,255,0.2);
+  background: var(--bg-panel);
+  color: var(--text-sec);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.hud-btn:hover, .hud-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 0 12px var(--accent-dim);
+}
+
+.hud-btn svg { width: 18px; height: 18px; }
+
+#btn-debug  { bottom: 100px; right: 16px; }
+#btn-reset  { bottom: 156px; right: 16px; }
+
+/* ── Info Panel ── */
+#info-panel {
+  position: absolute;
+  bottom: -300px;
+  left: 16px; right: 16px;
+  z-index: 20;
+  background: var(--bg-panel);
+  border: 1px solid rgba(0,212,255,0.25);
+  border-radius: 16px;
+  padding: 16px;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  transition: bottom 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+  box-shadow: 0 -4px 40px rgba(0,0,0,0.4);
+}
+
+#info-panel.visible { bottom: 80px; }
+
+.info-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.info-icon { font-size: 20px; }
+
+.info-close {
+  background: none; border: none;
+  color: var(--text-sec); font-size: 18px;
+  cursor: pointer; padding: 4px 8px;
+  border-radius: 6px;
+  transition: color 0.2s;
+}
+.info-close:hover { color: var(--red); }
+
+#info-panel h3 {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent);
+  margin-bottom: 12px;
+  letter-spacing: -0.01em;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  font-size: 13px;
+}
+
+.info-grid .label {
+  color: var(--text-sec);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  align-self: center;
+}
+
+.info-grid .mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-sec);
+}
+
+/* ── Scan Guide ── */
+#scan-guide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+/* Show when no markers detected — controlled via JS class */
+#scan-guide.visible { opacity: 1; }
+
+.scan-frame {
+  position: relative;
+  width: 70vmin; height: 70vmin;
+  max-width: 400px; max-height: 400px;
+}
+
+.corner {
+  position: absolute;
+  width: 28px; height: 28px;
+  border-color: var(--accent);
+  border-style: solid;
+  animation: pulse-corner 2s ease-in-out infinite;
+}
+
+.corner.tl { top: 0; left: 0;  border-width: 3px 0 0 3px; }
+.corner.tr { top: 0; right: 0; border-width: 3px 3px 0 0; }
+.corner.bl { bottom: 0; left: 0;  border-width: 0 0 3px 3px; }
+.corner.br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+
+@keyframes pulse-corner {
+  0%, 100% { opacity: 0.4; }
+  50%       { opacity: 1; box-shadow: 0 0 12px var(--accent); }
+}
+
+#scan-guide p {
+  margin-top: 24px;
+  font-size: 14px;
+  color: var(--text-sec);
+  letter-spacing: 0.02em;
+}
+
+/* ── Loading Screen ── */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg-dark);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loading-content {
+  text-align: center;
+  max-width: 280px;
+}
+
+.loading-logo svg {
+  width: 64px; height: 64px;
+  margin-bottom: 20px;
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-8px); }
+}
+
+.loading-content h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-pri);
+  margin-bottom: 8px;
+}
+
+#loading-status {
+  font-size: 13px;
+  color: var(--text-sec);
+  margin-bottom: 24px;
+  font-family: var(--font-mono);
+}
+
+.loading-bar {
+  height: 2px;
+  background: rgba(0,212,255,0.15);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.loading-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  animation: loading-progress 3s ease-in-out infinite;
+}
+
+@keyframes loading-progress {
+  0%   { width: 0%; margin-left: 0; }
+  50%  { width: 60%; margin-left: 20%; }
+  100% { width: 0%; margin-left: 100%; }
+}
+
+/* ── Modal ── */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(5,12,20,0.85);
+  display: flex;
+  align-items: flex-end;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.modal-content {
+  width: 100%;
+  background: var(--bg-panel);
+  border: 1px solid rgba(0,212,255,0.2);
+  border-radius: 20px 20px 0 0;
+  padding: 28px 24px 40px;
+}
+
+.modal-content h2 {
+  font-size: 20px; font-weight: 700;
+  margin-bottom: 16px;
+  color: var(--accent);
+}
+
+.modal-content ol {
+  padding-left: 20px;
+  margin-bottom: 20px;
+}
+
+.modal-content li {
+  font-size: 14px;
+  color: var(--text-sec);
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+
+.marker-legend {
+  background: var(--accent-dim);
+  border: 1px solid rgba(0,212,255,0.2);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  font-size: 12px;
+}
+
+.marker-legend > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--text-sec);
+}
+
+.dot {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 14px;
+  border: none;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--bg-dark);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.01em;
+  transition: opacity 0.2s;
+}
+
+.btn-primary:hover { opacity: 0.85; }

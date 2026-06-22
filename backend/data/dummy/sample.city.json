@@ -1,0 +1,82 @@
+{
+  "type": "CityJSON",
+  "version": "1.1",
+  "transform": {
+    "scale": [0.001, 0.001, 0.001],
+    "translate": [106.8272, -6.1754, 0.0]
+  },
+  "metadata": {
+    "referenceSystem": "https://www.opengis.net/def/crs/EPSG/0/4326",
+    "geographicalExtent": [106.6837, -6.3728, 0, 107.0081, -6.0891, 300]
+  },
+  "CityObjects": {
+    "MONAS-001": {
+      "type": "Building",
+      "attributes": {
+        "name": "Monumen Nasional",
+        "function": "Monument",
+        "storeysAboveGround": 1,
+        "measuredHeight": 132.0
+      },
+      "geometry": [
+        {
+          "type": "Solid",
+          "lod": "2",
+          "boundaries": [
+            [
+              [[0, 1, 2, 3]],
+              [[4, 5, 6, 7]],
+              [[0, 1, 5, 4]],
+              [[1, 2, 6, 5]],
+              [[2, 3, 7, 6]],
+              [[3, 0, 4, 7]]
+            ]
+          ]
+        }
+      ]
+    },
+    "GBK-001": {
+      "type": "Building",
+      "attributes": {
+        "name": "Gelora Bung Karno",
+        "function": "Sports",
+        "storeysAboveGround": 4,
+        "measuredHeight": 40.0
+      },
+      "geometry": [
+        {
+          "type": "Solid",
+          "lod": "1",
+          "boundaries": [
+            [
+              [[8, 9, 10, 11]],
+              [[12, 13, 14, 15]],
+              [[8, 9, 13, 12]],
+              [[9, 10, 14, 13]],
+              [[10, 11, 15, 14]],
+              [[11, 8, 12, 15]]
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "vertices": [
+    [0, 0, 0],
+    [100, 0, 0],
+    [100, 100, 0],
+    [0, 100, 0],
+    [0, 0, 132000],
+    [100, 0, 132000],
+    [100, 100, 132000],
+    [0, 100, 132000],
+    [-46900, -42900, 0],
+    [-46700, -42900, 0],
+    [-46700, -42700, 0],
+    [-46900, -42700, 0],
+    [-46900, -42900, 40000],
+    [-46700, -42900, 40000],
+    [-46700, -42700, 40000],
+    [-46900, -42700, 40000]
+  ]
+}

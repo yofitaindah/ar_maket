@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+
+# Database
+backend/data/*.db
+backend/data/*.sqlite
+
+# GLB models (terlalu besar untuk git)
+frontend/public/models/*.glb
+
+# OpenCV.js (download sendiri)
+frontend/public/js/opencv.js
+
+# Node
+node_modules/
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db

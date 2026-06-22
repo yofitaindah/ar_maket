@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<!--
+  marker-generator.html — Generate & print ArUco markers ARUCO_4X4_1000
+  Buka di Chrome/Firefox → Ctrl+P → Save as PDF
+  Pastikan print scale 100% (tidak fit-to-page)
+-->
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>ArUco Marker Generator — AR Jakarta</title>
+  <!-- Load dictionary yang sama dengan app -->
+  <script src="../js/dictionaries/ARUCO_4X4_1000.js"></script>
+  <style>
+    body { font-family: sans-serif; background: #fff; color: #000; }
+    .page { padding: 20px; }
+    h1 { font-size: 16px; margin-bottom: 4px; }
+    p  { font-size: 12px; color: #555; margin-bottom: 20px; }
+    .markers-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; max-width: 680px; }
+    .marker-card  { text-align: center; border: 1px dashed #bbb; padding: 16px; }
+    .marker-card canvas { display: block; margin: 0 auto 10px; image-rendering: pixelated; }
+    .marker-label { font-size: 13px; font-weight: bold; }
+    .marker-sub   { font-size: 11px; color: #777; margin-top: 4px; }
+    .size-note    { font-size: 11px; color: #999; margin-top: 2px; }
+    @media print {
+      .no-print { display: none !important; }
+      .marker-card { border: 2px solid #000; }
+    }
+  </style>
+</head>
+<body>
+<div class="page">
+  <h1>🗺 AR Maket Jakarta — ArUco Markers (ARUCO_4X4_1000)</h1>
+  <p class="no-print">
+    Klik <strong>Print / Ctrl+P</strong> → pilih "Save as PDF" atau printer fisik.<br>
+    Gunting tiap marker beserta border putihnya. Tempel di sudut meja maket sesuai label posisi.<br>
+    <strong>Ukuran print target: min 10×10 cm per marker agar mudah dideteksi dari 50–80 cm.</strong>
+  </p>
+
+  <div class="markers-grid" id="markers-grid"></div>
+
+  <p style="font-size:11px;color:#aaa;margin-top:24px">
+    Dictionary: ARUCO_4X4_1000 | ID yang dipakai: 0 (TL), 1 (TR), 2 (BR), 3 (BL)
+  </p>
+</div>
+
+<script>
+const POSITIONS = {
+  0: { label: "ID 0 — Kiri Atas (TL)",    color: "#cc0000" },
+  1: { label: "ID 1 — Kanan Atas (TR)",   color: "#007700" },
+  2: { label: "ID 2 — Kanan Bawah (BR)",  color: "#0000cc" },
+  3: { label: "ID 3 — Kiri Bawah (BL)",   color: "#cc6600" },
+};
+
+const CELL_PX  = 32;   // px per bit cell
+const BORDER   = 1;    // jumlah sel border hitam
+const N_BITS   = 4;    // 4x4 grid data bits
+const TOTAL    = N_BITS + BORDER * 2;  // = 6
+
+function getMarkerBits(markerId) {
+  // Ambil dari dictionary yang sudah di-load
+  const dict = AR.DICTIONARIES['ARUCO_4X4_1000'];
+  // codeList berisi array 2-byte per marker [byte0, byte1]
+  // Total 16 bits untuk 4x4 grid
+  const code = dict.codeList[markerId];
+  // Konversi 2 byte → 16 bit → 4x4 array
+  const bits = [];
+  for (let byteIdx = 0; byteIdx < 2; byteIdx++) {
+    for (let bit = 7; bit >= 0; bit--) {
+      bits.push((code[byteIdx] >> bit) & 1);
+    }
+  }
+  // bits[0..15] = row-major 4x4
+  const grid = [];
+  for (let r = 0; r < 4; r++) {
+    grid.push(bits.slice(r * 4, r * 4 + 4));
+  }
+  return grid;
+}
+
+function drawMarker(canvas, markerId) {
+  const size = TOTAL * CELL_PX;
+  canvas.width  = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Background putih
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+
+  // Border hitam (1 cell keliling)
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, size, CELL_PX);                    // top
+  ctx.fillRect(0, size - CELL_PX, size, CELL_PX);       // bottom
+  ctx.fillRect(0, 0, CELL_PX, size);                    // left
+  ctx.fillRect(size - CELL_PX, 0, CELL_PX, size);       // right
+
+  // Data bits
+  const grid = getMarkerBits(markerId);
+  for (let r = 0; r < N_BITS; r++) {
+    for (let c = 0; c < N_BITS; c++) {
+      ctx.fillStyle = grid[r][c] === 1 ? '#000000' : '#ffffff';
+      ctx.fillRect(
+        (c + BORDER) * CELL_PX,
+        (r + BORDER) * CELL_PX,
+        CELL_PX, CELL_PX
+      );
+    }
+  }
+}
+
+// Render setelah dictionary ready
+window.addEventListener('load', () => {
+  if (typeof AR === 'undefined' || !AR.DICTIONARIES || !AR.DICTIONARIES['ARUCO_4X4_1000']) {
+    document.getElementById('markers-grid').innerHTML =
+      '<p style="color:red">⚠️ Dictionary belum load. Pastikan file <code>ARUCO_4X4_1000.js</code> ada di folder <code>js/dictionaries/</code></p>';
+    return;
+  }
+
+  const grid = document.getElementById('markers-grid');
+  [0, 1, 2, 3].forEach(id => {
+    const pos   = POSITIONS[id];
+    const card  = document.createElement('div');
+    card.className = 'marker-card';
+
+    const canvas = document.createElement('canvas');
+    drawMarker(canvas, id);
+
+    // Scale canvas visual ke 200px untuk display
+    canvas.style.width  = '200px';
+    canvas.style.height = '200px';
+
+    const label = document.createElement('div');
+    label.className = 'marker-label';
+    label.style.color = pos.color;
+    label.textContent = pos.label;
+
+    const sub = document.createElement('div');
+    sub.className = 'marker-sub';
+    sub.textContent = 'Tempel di sudut maket sesuai posisi';
+
+    const sizeNote = document.createElement('div');
+    sizeNote.className = 'size-note';
+    sizeNote.textContent = 'Print minimal 10×10 cm';
+
+    card.appendChild(canvas);
+    card.appendChild(label);
+    card.appendChild(sub);
+    card.appendChild(sizeNote);
+    grid.appendChild(card);
+  });
+});
+</script>
+</body>
+</html>

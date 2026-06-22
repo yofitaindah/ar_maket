@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AR Debug — Library Check</title>
+  <style>
+    body { font-family: monospace; background: #0a0a0a; color: #00ff88; padding: 20px; }
+    h2   { color: #00d4ff; margin-bottom: 16px; }
+    .ok  { color: #00ff88; }
+    .err { color: #ff4444; }
+    .warn { color: #ffaa00; }
+    li   { margin: 6px 0; font-size: 14px; }
+    #camera-container { position: relative; margin-top: 20px; display: inline-block; }
+    video  { width: 480px; border: 1px solid #333; display: block; }
+    canvas { position: absolute; top: 0; left: 0; width: 480px; }
+    #log { margin-top: 16px; font-size: 12px; color: #888; max-height: 200px; overflow-y: auto; }
+    button { margin-top: 12px; padding: 8px 20px; background: #00d4ff; color: #000;
+             border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+  </style>
+
+  <!-- Shim require() untuk browser -->
+  <script>
+    window.AR = window.AR || {};
+    window.require = window.require || function(mod) {
+      if (mod === '../aruco' || mod === './aruco') return { AR: window.AR };
+      return {};
+    };
+  </script>
+  <!--
+    js-aruco2 library load order (PENTING — jangan diubah urutannya):
+    1. svd.js    — math utility
+    2. cv.js     — computer vision primitives (CV global)
+    3. aruco.js  — detector (butuh CV)
+    4. dictionary — butuh AR global dari aruco.js
+  -->
+  <script>
+    // Stub require() agar library Node.js bisa jalan di browser
+    // Harus sebelum semua script aruco di-load
+    (function() {
+      var _registry = {};
+      window.require = function(mod) {
+        // normalize path
+        var key = mod.replace(/^\.\.?\//, '').replace(/\.js$/, '');
+        if (_registry[key]) return _registry[key];
+        // fallback ke globals
+        if (key === 'aruco') return { AR: window.AR };
+        if (key === 'cv')    return { CV: window.CV };
+        return {};
+      };
+      window.__register = function(key, val) { _registry[key] = val; };
+    })();
+  </script>
+  <script src="js/svd.js"></script>
+  <script src="js/cv.js"></script>
+  <script>
+    // Setelah cv.js load, pastikan CV terdaftar di require registry
+    if (window.CV) window.__register('cv', { CV: window.CV });
+  </script>
+  <script src="js/aruco.js"></script>
+  <script>
+    // Setelah aruco.js load, pastikan AR terdaftar
+    if (window.AR) window.__register('aruco', { AR: window.AR });
+  </script>
+  <script src="js/dictionaries/ARUCO_4X4_1000.js"></script>
+</head>
+<body>
+<h2>🔍 AR Maket — Debug & Library Check</h2>
+
+<ul id="checks">
+  <li id="chk-svd">⏳ svd.js ...</li>
+  <li id="chk-aruco">⏳ aruco.js ...</li>
+  <li id="chk-dict">⏳ ARUCO_4X4_1000.js ...</li>
+  <li id="chk-detector">⏳ AR.Detector ...</li>
+  <li id="chk-three">⏳ Three.js importmap ...</li>
+  <li id="chk-camera">⏳ Camera (belum ditest) ...</li>
+</ul>
+
+<button onclick="startCamera()">📷 Test Kamera + Deteksi ArUco</button>
+
+<div id="camera-container" style="display:none">
+  <video id="vid" autoplay playsinline muted></video>
+  <canvas id="cvs"></canvas>
+</div>
+
+<div id="log"></div>
+
+<script type="module">
+  import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+  const $ = id => document.getElementById(id);
+  const log = msg => {
+    $("log").innerHTML += `<div>${new Date().toLocaleTimeString()} — ${msg}</div>`;
+    $("log").scrollTop = 9999;
+  };
+
+  function setCheck(id, ok, msg) {
+    $(id).innerHTML = (ok ? "✅" : "❌") + " " + msg;
+    $(id).className = ok ? "ok" : "err";
+  }
+
+  // Check libraries
+  setTimeout(() => {
+    // svd.js → expose global SVD atau function
+    const hasSvd = typeof SVD !== "undefined" || typeof svd !== "undefined"
+                   || (typeof AR !== "undefined");
+    setCheck("chk-svd", hasSvd, "svd.js — " + (hasSvd ? "loaded" : "TIDAK DITEMUKAN (404?)"));
+
+    // aruco.js → expose AR global
+    const hasAR = typeof AR !== "undefined";
+    setCheck("chk-aruco", hasAR, "aruco.js — " + (hasAR ? "AR global OK" : "TIDAK DITEMUKAN"));
+
+    // Dictionary
+    const hasDict = hasAR && (
+      (typeof AR.DICTIONARIES !== "undefined" && AR.DICTIONARIES["ARUCO_4X4_1000"]) ||
+      (typeof AR.dictionaries !== "undefined" && AR.dictionaries["ARUCO_4X4_1000"])
+    );
+    setCheck("chk-dict", hasDict, "ARUCO_4X4_1000.js — " +
+      (hasDict ? "dictionary loaded" : "TIDAK DITEMUKAN atau nama salah"));
+
+    // Detector
+    if (hasAR && AR.Detector) {
+      try {
+        const det = new AR.Detector({ dictionaryName: "ARUCO_4X4_1000" });
+        setCheck("chk-detector", true, "AR.Detector — instantiated OK");
+        window._detector = det;
+        log("AR.Detector siap dipakai");
+      } catch(e) {
+        setCheck("chk-detector", false, "AR.Detector ERROR: " + e.message);
+        log("ERROR: " + e.message);
+      }
+    } else {
+      setCheck("chk-detector", false, "AR.Detector — AR global tidak ada");
+    }
+
+    // Three.js
+    const hasThree = THREE && THREE.Scene;
+    setCheck("chk-three", hasThree, "Three.js importmap — " +
+      (hasThree ? `r${THREE.REVISION} OK` : "GAGAL"));
+
+    log("Library check selesai");
+  }, 500);
+
+  // Camera test
+  window.startCamera = async function() {
+    $("camera-container").style.display = "block";
+    const vid = $("vid");
+    const cvs = $("cvs");
+    const ctx = cvs.getContext("2d");
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: 640, height: 480 }
+      });
+      vid.srcObject = stream;
+      await vid.play();
+      cvs.width  = vid.videoWidth  || 640;
+      cvs.height = vid.videoHeight || 480;
+      vid.style.width  = cvs.style.width  = cvs.width + "px";
+      setCheck("chk-camera", true, "Kamera — OK (" + cvs.width + "×" + cvs.height + ")");
+      log("Kamera aktif — mulai deteksi marker...");
+      detect(vid, cvs, ctx);
+    } catch(e) {
+      setCheck("chk-camera", false, "Kamera ERROR: " + e.message);
+      log("Kamera gagal: " + e.message);
+    }
+  };
+
+  function detect(vid, cvs, ctx) {
+    if (!window._detector) {
+      log("Detector belum siap");
+      return;
+    }
+
+    const tempCanvas = document.createElement("canvas");
+    const tempCtx    = tempCanvas.getContext("2d");
+
+    const loop = () => {
+      if (!vid.videoWidth) { requestAnimationFrame(loop); return; }
+      tempCanvas.width  = vid.videoWidth;
+      tempCanvas.height = vid.videoHeight;
+      tempCtx.drawImage(vid, 0, 0);
+
+      const imageData = tempCtx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+      const markers   = window._detector.detect(imageData);
+
+      // Draw debug overlay
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      const colors = ["#ff3b30","#34c759","#007aff","#ff9500"];
+      for (const m of markers) {
+        const c = m.corners;
+        ctx.beginPath();
+        ctx.moveTo(c[0].x, c[0].y);
+        for (let i = 1; i < 4; i++) ctx.lineTo(c[i].x, c[i].y);
+        ctx.closePath();
+        ctx.strokeStyle = colors[m.id] || "#fff";
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        const cx = (c[0].x+c[2].x)/2, cy = (c[0].y+c[2].y)/2;
+        ctx.fillStyle = colors[m.id] || "#fff";
+        ctx.font = "bold 18px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("ID:" + m.id, cx, cy);
+      }
+
+      if (markers.length > 0) {
+        log(`✅ Terdeteksi ${markers.length} marker: ID [${markers.map(m=>m.id).join(", ")}]`);
+      }
+
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+</script>
+</body>
+</html>

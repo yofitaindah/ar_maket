@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>AR Maket Jakarta</title>
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!--
+    js-aruco2: Pure JS ArUco detection (NO opencv.js build needed!)
+    Download dari: https://github.com/damianofalcioni/js-aruco2/tree/master/src
+    Letakkan di frontend/public/js/
+  -->
+  <!--
+    js-aruco2 library load order (PENTING — jangan diubah urutannya):
+    1. svd.js    — math utility
+    2. cv.js     — computer vision primitives (CV global)
+    3. aruco.js  — detector (butuh CV)
+    4. dictionary — butuh AR global dari aruco.js
+  -->
+  <script>
+    // Stub require() agar library Node.js bisa jalan di browser
+    // Harus sebelum semua script aruco di-load
+    (function() {
+      var _registry = {};
+      window.require = function(mod) {
+        // normalize path
+        var key = mod.replace(/^\.\.?\//, '').replace(/\.js$/, '');
+        if (_registry[key]) return _registry[key];
+        // fallback ke globals
+        if (key === 'aruco') return { AR: window.AR };
+        if (key === 'cv')    return { CV: window.CV };
+        return {};
+      };
+      window.__register = function(key, val) { _registry[key] = val; };
+    })();
+  </script>
+  <script src="js/svd.js"></script>
+  <script src="js/cv.js"></script>
+  <script>
+    // Setelah cv.js load, pastikan CV terdaftar di require registry
+    if (window.CV) window.__register('cv', { CV: window.CV });
+  </script>
+  <script src="js/aruco.js"></script>
+  <script>
+    // Setelah aruco.js load, pastikan AR terdaftar
+    if (window.AR) window.__register('aruco', { AR: window.AR });
+  </script>
+  <script src="js/dictionaries/ARUCO_4X4_1000.js"></script>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div id="loading">
+    <div class="loading-content">
+      <div class="loading-logo">
+        <svg viewBox="0 0 60 60" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="10" y="20" width="12" height="25" fill="#00d4ff" opacity="0.9"/>
+          <rect x="24" y="10" width="12" height="35" fill="#00d4ff"/>
+          <rect x="38" y="15" width="12" height="30" fill="#00d4ff" opacity="0.7"/>
+          <line x1="5" y1="45" x2="55" y2="45" stroke="#00d4ff" stroke-width="2"/>
+        </svg>
+      </div>
+      <h1>AR Maket Jakarta</h1>
+      <p id="loading-status">Memuat sistem AR...</p>
+      <div class="loading-bar"><div class="loading-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- AR Viewport -->
+  <div id="ar-container">
+    <video id="camera-feed" autoplay playsinline muted></video>
+    <canvas id="ar-overlay"></canvas>
+    <canvas id="debug-canvas" class="debug-layer"></canvas>
+
+    <!-- HUD Top Bar -->
+    <div id="hud-top">
+      <div id="marker-hud">
+        <div class="marker-dot missing">TL</div>
+        <div class="marker-dot missing">TR</div>
+        <div class="marker-dot missing">BR</div>
+        <div class="marker-dot missing">BL</div>
+      </div>
+      <div id="status-bar">
+        <span id="status-text" class="status-text">Inisialisasi...</span>
+      </div>
+    </div>
+
+    <button id="btn-debug" class="hud-btn" onclick="toggleDebug()" title="Toggle debug overlay">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/>
+      </svg>
+    </button>
+
+    <button id="btn-reset" class="hud-btn" onclick="resetBuildings()" title="Reset & reload bangunan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/>
+      </svg>
+    </button>
+
+    <div id="info-panel"><!-- Diisi dinamis --></div>
+
+    <!-- Scan guide overlay -->
+    <div id="scan-guide" class="visible">
+      <div class="scan-frame">
+        <div class="corner tl"></div>
+        <div class="corner tr"></div>
+        <div class="corner bl"></div>
+        <div class="corner br"></div>
+      </div>
+      <p>Arahkan ke sudut-sudut meja maket</p>
+    </div>
+  </div>
+
+  <!-- Instructions Modal -->
+  <div id="instructions-modal" class="modal">
+    <div class="modal-content">
+      <h2>Cara Penggunaan</h2>
+      <ol>
+        <li>Pastikan 4 marker ArUco sudah dicetak & ditempel di sudut meja maket</li>
+        <li>Arahkan kamera ke meja agar minimal 2 marker terlihat</li>
+        <li>Bangunan 3D akan muncul otomatis overlay di atas maket</li>
+        <li>Tap bangunan untuk melihat info detailnya</li>
+      </ol>
+      <div class="marker-legend">
+        <div><span class="dot" style="background:#ff3b30"></span> ID 0 — Sudut Kiri Atas (TL)</div>
+        <div><span class="dot" style="background:#34c759"></span> ID 1 — Sudut Kanan Atas (TR)</div>
+        <div><span class="dot" style="background:#007aff"></span> ID 2 — Sudut Kanan Bawah (BR)</div>
+        <div><span class="dot" style="background:#ff9500"></span> ID 3 — Sudut Kiri Bawah (BL)</div>
+      </div>
+      <button class="btn-primary" onclick="document.getElementById('instructions-modal').style.display='none'">
+        Mulai AR
+      </button>
+    </div>
+  </div>
+
+  <!-- Three.js via importmap -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <!-- Main AR App -->
+  <script type="module" src="js/app.js"></script>
+
+  <script>
+    let debugVisible = false;
+    function toggleDebug() {
+      debugVisible = !debugVisible;
+      document.getElementById("debug-canvas").style.opacity = debugVisible ? "1" : "0";
+      document.getElementById("btn-debug").classList.toggle("active", debugVisible);
+    }
+    function resetBuildings() {
+      if (window.app) {
+        window.app.renderer.clearBuildings();
+        window.app._buildingsFetched = false;
+        window.app._setStatus("Cache dibersihkan — scan ulang", "info");
+      }
+    }
+  </script>
+</body>
+</html>
